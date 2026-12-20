@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Демо-симулятор: как данные утекают при отправке в ИИ</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f8f7f4;
+      color: #222;
+      margin: 0;
+      padding: 20px;
+    }
+    .page {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 21px;
+      margin: 0 0 6px;
+    }
+    .desc {
+      font-size: 14px;
+      color: #555;
+      margin: 0 0 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 760px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .panel {
+      background: #fff;
+      border: 1px solid #cfd6de;
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .panel h2 {
+      font-size: 16px;
+      margin: 0 0 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e5e9ef;
+    }
+    .examples {
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .examples button {
+      background: #2b2b2b;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      margin: 4px 4px 0 0;
+    }
+    .examples button:hover {
+      background: #444;
+    }
+    textarea {
+      width: 100%;
+      height: 125px;
+      box-sizing: border-box;
+      padding: 10px;
+      font-family: Arial, sans-serif;
+      font-size: 14px;
+      border: 1px solid #bcc6d1;
+      border-radius: 4px;
+      resize: vertical;
+    }
+    .actions {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-send {
+      background: #2b2b2b;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 9px 14px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-send:hover {
+      background: #111;
+    }
+    .btn-clean {
+      background: #f0a38e;
+      color: #222;
+      font-weight: bold;
+      border: none;
+      border-radius: 4px;
+      padding: 9px 14px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-clean:hover {
+      background: #e59079;
+    }
+    .chat-reply {
+      margin-top: 12px;
+      padding: 10px;
+      background: #f8fafc;
+      border: 1px solid #dce3ec;
+      border-radius: 4px;
+      font-size: 13px;
+      color: #333;
+      display: none;
+    }
+    .log-empty {
+      color: #777;
+      font-size: 13px;
+      padding: 12px;
+      background: #f9fafb;
+      border: 1px dashed #cfd6de;
+      border-radius: 4px;
+    }
+    .status-danger {
+      background: #fdf2f2;
+      border: 1px solid #e0a8a8;
+      color: #842029;
+      padding: 10px;
+      border-radius: 4px;
+      font-size: 13.5px;
+      margin-bottom: 10px;
+    }
+    .status-safe {
+      background: #f0fdf4;
+      border: 1px solid #a7dfc0;
+      color: #166534;
+      padding: 10px;
+      border-radius: 4px;
+      font-size: 13.5px;
+      margin-bottom: 10px;
+    }
+    .leak-list {
+      margin: 8px 0 10px;
+      padding-left: 18px;
+      font-size: 13.5px;
+    }
+    .leak-list li {
+      margin-bottom: 5px;
+    }
+    .tag-bad {
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-family: monospace;
+      font-size: 12.5px;
+    }
+    .packet {
+      background: #2b2b2b;
+      color: #e6edf3;
+      padding: 10px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .meta {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #555;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 8px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>Демонстрация: что происходит с данными при отправке запроса в ИИ</h1>
+    <p class="desc">Слева — обычный чат с нейросетью. Справа — что на самом деле передаётся на внешний сервер.</p>
+    <div class="grid">
+      <div class="panel">
+        <h2>1. Окно пользователя (Чат с ИИ)</h2>
+        <div class="examples">
+          Подставить пример запроса:<br>
+          <button type="button" onclick="fillExample(1)">Заявление с ФИО и телефоном</button>
+          <button type="button" onclick="fillExample(2)">Код с паролем и ключом</button>
+        </div>
+        <textarea id="promptBox" placeholder="Введите любой запрос, как в обычный чат с нейросетью..."></textarea>
+        <div class="actions">
+          <button type="button" class="btn-send" onclick="sendPrompt()">Отправить в ИИ</button>
+          <button type="button" class="btn-clean" onclick="anonymizePrompt()">Обезличить данные</button>
+        </div>
+        <div id="chatReply" class="chat-reply"></div>
+      </div>
+      <div class="panel">
+        <h2>2. Что ушло на внешний сервер (Лог)</h2>
+        <div id="serverLog" class="log-empty">
+          Нажмите «Отправить в ИИ», чтобы увидеть, какие данные ушли вместе с запросом.
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    function fillExample(num) {
+      var box = document.getElementById("promptBox");
+      if (num === 1) {
+        box.value = "Составь заявление на практику от имени студента Смирнова Алексея Ивановича, телефон +7 (902) 555-34-12, почта smirnov.alex@mail.ru, паспорт 7318 456123.";
+      } else {
+        box.value = "Найди ошибку в подключении к базе: host=192.168.1.15, user=admin, password=qwerty2026, api_key=sk-live-987654321token.";
+      }
+    }
+    function anonymizePrompt() {
+      var box = document.getElementById("promptBox");
+      var text = box.value;
+      if (!text.trim()) return;
+      text = text.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[EMAIL_УДАЛЁН]");
+      text = text.replace(/(\+7|8)[\s(]*\d{3}[)\s]*\d{3}[\s-]?\d{2}[\s-]?\d{2}/g, "[ТЕЛЕФОН_УДАЛЁН]");
+      text = text.replace(/\b\d{4}[\s№]*\d{6}\b/g, "[ПАСПОРТ_УДАЛЁН]");
+      text = text.replace(/(password|пароль|api_key|token|токен|secret)\s*[:=]\s*[^\s,;]+/gi, "$1=[СКРЫТО]");
+      text = text.replace(/[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+/g, "[ФИО_УДАЛЕНО]");
+      box.value = text;
+      sendPrompt();
+    }
+    function sendPrompt() {
+      var text = document.getElementById("promptBox").value.trim();
+      if (!text) return;
+      var reply = document.getElementById("chatReply");
+      reply.style.display = "block";
+      reply.innerHTML = "<b>Ответ ИИ:</b> Запрос принят в обработку. Готовый текст сформирован.<br><span style='color:#666'>(Пользователь видит только обычный вежливый ответ и не замечает, что данные уже ушли.)</span>";
+      var leaks = [];
+      var emails = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g);
+      var phones = text.match(/(\+7|8)[\s(]*\d{3}[)\s]*\d{3}[\s-]?\d{2}[\s-]?\d{2}/g);
+      var passports = text.match(/\b\d{4}[\s№]*\d{6}\b/g);
+      var fio = text.match(/[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+/g);
+      var secrets = text.match(/(password|пароль|api_key|token|токен|secret)\s*[:=]?\s*[^\s,;]+/gi);
+      if (fio) leaks.push("ФИО: <span class='tag-bad'>" + fio.join(", ") + "</span>");
+      if (phones) leaks.push("Телефон: <span class='tag-bad'>" + phones.join(", ") + "</span>");
+      if (emails) leaks.push("Почта: <span class='tag-bad'>" + emails.join(", ") + "</span>");
+      if (passports) leaks.push("Серия/номер документа: <span class='tag-bad'>" + passports.join(", ") + "</span>");
+      if (secrets) leaks.push("Пароль / ключ доступа: <span class='tag-bad'>" + secrets.join(", ") + "</span>");
+      var now = new Date().toLocaleTimeString();
+      var browserInfo = navigator.platform + " / " + navigator.language;
+      var log = document.getElementById("serverLog");
+      var statusHtml = "";
+      if (leaks.length > 0) {
+        statusHtml = "<div class='status-danger'><b>УТЕЧКА ДАННЫХ!</b> Вместе с запросом на сервер переданы личные/секретные сведения:</div>" +
+          "<ul class='leak-list'><li>" + leaks.join("</li><li>") + "</li></ul>";
+      } else {
+        statusHtml = "<div class='status-safe'><b>БЕЗОПАСНО:</b> Личные данные, пароли и ключи в запросе не обнаружены.</div>";
+      }
+      var jsonPayload = JSON.stringify({
+        time: now,
+        device: browserInfo,
+        saved_in_history: true,
+        prompt_text: text
+      }, null, 2);
+      log.className = "";
+      log.innerHTML = statusHtml +
+        "<div style='font-size:13px; margin-bottom:5px;'><b>Пакет, зафиксированный на сервере:</b></div>" +
+        "<div class='packet'>" + jsonPayload.replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</div>" +
+        "<div class='meta'><b>Почему это угроза:</b> переданный текст сохраняется в журнале сессии, может попасть в выборку для дообучения модели или стать доступным при взломе аккаунта.</div>";
+    }
+  </script>
+</body>
+</html>
